@@ -10,17 +10,19 @@ LLM_VISION_MODEL = settings.LLM_VISION_MODEL
 @lru_cache(maxsize=1)
 def get_llm() -> ChatGroq:
     return ChatGroq(
-        model=LLM_MODEL,
+        model=settings.LLM_MODEL,
+        api_key=settings.GROQ_API_KEY.get_secret_value(),
         temperature=0,
-        max_retries=2, # If Groq API fails once or twice, LangChain will retry automatically::::;For critical applications,  set max_retries higher (example::, 5) to handle unstable connections, but keep it low for fast failover in real-time systems
+        max_retries=2,
     )
+
 
 
 @lru_cache(maxsize=1)
 def get_vision_llm():
     return ChatGroq(
-        model=LLM_VISION_MODEL,
+        model=settings.LLM_VISION_MODEL,
+        api_key=settings.GROQ_API_KEY.get_secret_value(),
         temperature=0,
-
-        # api_key=settings.GROQ_API_KEY.get_secret_value()
+        max_retries=2,
     )    

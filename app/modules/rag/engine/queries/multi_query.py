@@ -2,7 +2,7 @@ import logging
 import time
 from typing import List
 
-from app.modules.rag.engine.llm import get_llm
+from app.core.llm import get_llm
 from app.modules.rag.engine.exceptions import LLMServiceError
 from app.modules.rag.models import QueryVariations
 from app.modules.rag.prompts.query_prompts import multi_query_prompt

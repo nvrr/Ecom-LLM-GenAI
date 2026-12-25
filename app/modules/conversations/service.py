@@ -63,3 +63,24 @@ def delete_conversation(
     return {"message": "Conversation deleted successfully"}
 
 
+def get_or_create_product_assistant_thread(session: Session, current_user):
+    statement = select(ChatThread).where(
+        ChatThread.user_id == current_user.id,
+        ChatThread.title == "Product Assistant",
+    )
+
+    thread = session.scalar(statement)
+
+    if thread:
+        return thread
+
+    thread = ChatThread(
+        user_id=current_user.id,
+        title="Product Assistant",
+    )
+
+    session.add(thread)
+    session.commit()
+    session.refresh(thread)
+
+    return thread

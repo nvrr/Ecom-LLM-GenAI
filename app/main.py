@@ -2,12 +2,19 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+import logging
 
 from app.api.router import api_router
 from app.config.database import  engine
 from app.config.checkpointer import checkpointer_pool, checkpointer
 from app.modules.rag.ingestion.embeddings import warmup_embeddings
 
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    force=True,
+)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Application startup
@@ -20,7 +27,7 @@ async def lifespan(app: FastAPI):
         # Create LangGraph checkpoint tables (if not already created)
         checkpointer.setup()
 
-        warmup_embeddings()
+        # warmup_embeddings()
 
         yield
 

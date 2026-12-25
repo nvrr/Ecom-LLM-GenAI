@@ -14,7 +14,7 @@ from app.modules.rag.engine.retrievers.hybrid_retriever import hybrid_search
 from app.modules.rag.engine.rerankers.cohere_reranker import (
     rerank_documents,
 )
-from app.modules.rag.engine.llm import get_llm
+from app.core.llm import get_llm
 from app.modules.rag.prompts.answer_prompts import answer_prompt
 
 

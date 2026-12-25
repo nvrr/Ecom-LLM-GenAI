@@ -1,7 +1,7 @@
 import logging
 from typing import Dict, List
 
-from app.modules.rag.engine.llm import get_llm
+from app.core.llm import get_llm
 from app.modules.rag.prompts.query_prompts import rewrite_prompt
 
 logger = logging.getLogger(__name__)

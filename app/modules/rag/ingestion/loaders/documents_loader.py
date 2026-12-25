@@ -13,7 +13,7 @@ from unstructured.partition.text import partition_text
 
 from langchain_core.documents import Document
 from langchain_core.messages import HumanMessage
-from app.modules.rag.engine.llm import get_llm, get_vision_llm
+from app.core.llm import get_llm, get_vision_llm
 from app.modules.rag.ingestion.chunkenizers import create_chunks_by_title
 
 
