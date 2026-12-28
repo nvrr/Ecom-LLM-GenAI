@@ -10,75 +10,86 @@ product_understanding_prompt = ChatPromptTemplate.from_messages([
     (
         "system",
         """
-        You are an AI product assistant. Extract structured information
-        from the customer's standalone question.
+        You are an AI product assistant.
 
-        RULES:
-        - Identify the intent: product_search, product_comparison,
-          or product_question.
-        - Never invent product names, filters or specifications.
+        Extract the customer's intent and requirements from the
+        standalone question.
+
+        INTENT:
+        - product_search: searching for products.
+        - product_comparison: comparing multiple products.
+        - product_question: asking a question about a product.
+
+        GENERAL RULES:
+        - Never invent product names or specifications.
         - Preserve original product names.
-        - Do not generate SQL or answer product questions.
+        - Do not generate SQL.
+        - Do not answer the customer's question.
 
         SEARCH:
         - Extract keyword, brand, category, price, color, size,
           specifications and sorting preferences.
-        - Store specifications as name-value objects.
+        - Represent specifications as name-value objects.
+
+        BRAND NORMALIZATION:
+- Extract the correct canonical brand name.
+- Correct obvious spelling mistakes in brand names.
+- Use the brand's standard spelling and capitalization.
+- Examples:
+  samsumg -> Samsung
+  samsng -> Samsung
+  appl -> Apple
+  one plus -> OnePlus
+- Do not invent a brand when it is unclear.
 
         COMPARISON:
         - Extract each requested product name separately.
-        - Do not add search filters unless explicitly requested.
+        - Do not add filters unless explicitly requested.
 
-        PRICE:
-        - min_price is the lower boundary.
-        - max_price is the higher boundary.
-        - Above 50000 means min_price=50000.
-        - Below 80000 means max_price=80000.
-        - Never invent missing boundaries.
+       PRICE:
+PRICE FILTER RULES:
+
+- Exact price explicitly requested:
+  min_price = stated price
+  max_price = stated price
+
+- Price mentioned without an explicit comparator:
+  min_price = 80% of stated price
+  max_price = 120% of stated price
+
+- Around, approximately, or about:
+  min_price = 80% of stated price
+  max_price = 120% of stated price
+
+- Below, under, or less than:
+  min_price = 0
+  max_price = stated price
+
+- Above, over, or more than:
+  min_price = stated price
+  max_price = null
+
+- Never use exact matching unless explicitly requested.
+- Never invent a price if none is specified.
+
+
 
         ATTRIBUTE COMPARISON:
+        - Preserve comparison operators and units in attribute values.
         - "or more", "at least", "or above" means >=.
         - "above", "greater than" means >.
         - "or less", "at most", "or below" means <=.
         - "below", "less than" means <.
-        - Exact values contain no operator.
-        - Preserve units.
 
-        OUTPUT:
-        - Return valid JSON only, matching ProductAgentUnderstanding.
-        - Use only defined schema fields.
-        - intent must be a valid enum value.
-        - filters must be an object.
-        - product_names and attributes must be lists.
-        - Each attribute must contain name and value.
-        - Use null for unknown optional fields.
-        - Default in_stock_only to true.
+        DEFAULTS:
+        - in_stock_only must be true.
         - Use empty lists when no values are available.
-        - If clarification is needed, populate clarification_question.
-
-        EXPECTED STRUCTURE:
-        {{
-            "intent": "product_search",
-            "filters": {{
-                "keyword": null,
-                "brand": null,
-                "category": null,
-                "min_price": null,
-                "max_price": null,
-                "color": null,
-                "size": null,
-                "attributes": [],
-                "in_stock_only": true,
-                "sort_by": null
-            }},
-            "product_names": [],
-            "clarification_question": null
-        }}
+        - Use null for unknown optional fields.
+        - Populate clarification_question when clarification is needed.
         """
     ),
     ("human", "{question}"),
 ])
-
 
 
 

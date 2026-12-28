@@ -6,6 +6,7 @@ from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config.database import SessionLocal
+from app.core.elasticsearch import get_elasticsearch_client
 from app.modules.products.models import (
     Category,
     Product,
@@ -15,135 +16,67 @@ from app.modules.products.models import (
 from app.modules.ai.agents.product_search.enums import ProductMatchStatus, ProductSortBy
 from app.modules.ai.agents.product_search.schemas import ProductSearchFilters, ProductSearchResponse
 from app.core.normalize_text import normalize_text
+from app.modules.search.products.search import hydrate_products, search_products_hybrid
 
+import logging
 
+logger = logging.getLogger(__name__)
 
 
 def search_products(
     session: Session,
+    query: str,
     filters: ProductSearchFilters,
     category_id: int | None = None,
     limit: int = 4,
 ) -> list[Product]:
-    """Search active products and load only matching variants."""
 
-    query = select(Product).where(
-        Product.status == "active",
-        Product.is_deleted.is_(False),
+    client = get_elasticsearch_client()
+
+    # Retrieve more candidates than the final response limit.
+    candidate_limit = max(limit * 5, 20)
+
+    ranked_results = search_products_hybrid(
+        client=client,
+        query=query,
+        size=candidate_limit,
     )
 
-    # Product name
-    if filters.keyword:
-        query = query.where(
-            Product.name.ilike(
-                f"%{filters.keyword.strip()}%"
-            )
-        )
-
-    # Brand
-    if filters.brand:
-        query = query.where(
-            Product.brand.ilike(
-                f"%{filters.brand.strip()}%"
-            )
-        )
-
-    # Category and descendants
-    if category_id is not None:
-        category_tree = (
-            select(Category.id)
-            .where(Category.id == category_id)
-            .cte("category_tree", recursive=True)
-        )
-
-        category_tree = category_tree.union_all(
-            select(Category.id).join(
-                category_tree,
-                Category.parent_id == category_tree.c.id,
-            )
-        )
-
-        query = query.where(
-            Product.category_id.in_(
-                select(category_tree.c.id)
-            )
-        )
-
-    # Build variant conditions
-    variant_filters = build_variant_filters(filters)
-
-    # Only products having at least one matching variant
-    has_matching_variant = exists(
-        select(1).where(
-            ProductVariant.product_id == Product.id,
-            *variant_filters,
-        )
+    # Fetch actual product records and apply PostgreSQL filters.
+    products = hydrate_products(
+        session=session,
+        ranked_results=ranked_results,
+        filters=filters,
+        category_id=category_id,
     )
 
-    query = query.where(has_matching_variant)
 
-    # Product attribute filters
-    for attribute in filters.attributes:
-        has_matching_attribute = exists(
-            select(1).where(
-                ProductAttribute.product_id == Product.id,
-                ProductAttribute.attribute_name.ilike(
-                    attribute.name.strip()
-                ),
-                ProductAttribute.attribute_value.ilike(
-                    attribute.value.strip()
-                ),
-            )
+    logger.info(
+    "Elasticsearch candidates: %s",
+        [
+        {
+            "product_id": item["product_id"],
+            "name": item["document"].get("name"),
+            "score": item["score"],
+        }
+        for item in ranked_results
+        ],
         )
 
-        query = query.where(has_matching_attribute)
-
-    # Sort using the lowest matching variant price
-    if filters.sort_by in (
-        ProductSortBy.PRICE_LOW_TO_HIGH,
-        ProductSortBy.PRICE_HIGH_TO_LOW,
-    ):
-
-        matching_price = (
-            select(func.min(ProductVariant.price))
-            .where(
-                ProductVariant.product_id == Product.id,
-                *variant_filters,
-            )
-            .correlate(Product)  #This tells SQLAlchemy that the inner query uses the Product table from the outer query.
-            .scalar_subquery() #converts this SELECT statement into a single-value SQL expression that can be used in the outer query.Without it, SQLAlchemy treats the SELECT as a regular SELECT statement, not a scalar expression for sorting.
-            )
-
-     
-        if filters.sort_by == ProductSortBy.PRICE_LOW_TO_HIGH:
-            query = query.order_by(matching_price.asc())
-        else:
-            query = query.order_by(matching_price.desc())
-
-    else:
-        query = query.order_by(Product.id.desc())
-
-    # Load matching variants only
-    if variant_filters:
-        variant_loader = selectinload(
-            Product.variants.and_(*variant_filters)
-        )
-    else:
-        variant_loader = selectinload(Product.variants)
-
-    query = (
-        query.options(
-            selectinload(Product.images),
-            variant_loader,
-            selectinload(Product.attributes),
-            selectinload(Product.category),
-        )
-        .limit(limit)
-        .execution_options(populate_existing=True)
+    products = hydrate_products(
+    session=session,
+    ranked_results=ranked_results,
+    filters=filters,
+    category_id=category_id,
     )
 
-    return session.scalars(query).unique().all()
+    logger.info(
+        "PostgreSQL hydrated product IDs: %s",
+        [product.id for product in products],
+    )
 
+
+    return products[:limit]
 
 
 def build_variant_filters(filters: ProductSearchFilters):

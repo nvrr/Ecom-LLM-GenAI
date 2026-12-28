@@ -8,6 +8,11 @@ from app.api.router import api_router
 from app.config.database import  engine
 from app.config.checkpointer import checkpointer_pool, checkpointer
 from app.modules.rag.ingestion.embeddings import warmup_embeddings
+from app.core.elasticsearch import (
+    get_elasticsearch_client,
+    close_elasticsearch_client,
+)
+
 
 
 logging.basicConfig(
@@ -29,11 +34,22 @@ async def lifespan(app: FastAPI):
 
         # warmup_embeddings()
 
+        # Connect to Elasticsearch
+        elasticsearch_client = get_elasticsearch_client()
+
+        if not elasticsearch_client.ping():
+            raise RuntimeError("Elasticsearch connection failed.")
+
+        print("Elasticsearch connected successfully")
+
         yield
 
     finally:
          # Application shutdown
         # Add cleanup logic here if needed
+
+        # Close Elasticsearch connection
+        close_elasticsearch_client()
         
         checkpointer_pool.close()
         engine.dispose()

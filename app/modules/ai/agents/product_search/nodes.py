@@ -144,7 +144,7 @@ def understand_request(state: ProductAgentState) -> dict:
 
     structured_llm = get_llm().with_structured_output(
         ProductAgentUnderstanding,
-        method="json_mode",
+        method="json_schema",
     )
 
     chain = product_understanding_prompt | structured_llm
@@ -184,23 +184,20 @@ def resolve_category(state: ProductAgentState) -> dict:
 
     return {"category_id": category_id}
 
-def retrieve_products(state: ProductAgentState) -> dict:
-    """Retrieve products matching the customer's extracted requirements."""
-
+def retrieve_products(state: ProductAgentState):
     understanding = state["understanding"]
 
     with SessionLocal() as session:
         products = search_products(
             session=session,
+            query=state["standalone_question"],
             filters=understanding.filters,
             category_id=state.get("category_id"),
         )
 
         results = format_product_results(products)
 
-    return {
-        "products": results
-    }
+    return {"products": results}
 
 
 def generate_response(state: ProductAgentState) -> dict:

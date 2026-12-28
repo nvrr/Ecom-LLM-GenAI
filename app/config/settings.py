@@ -62,6 +62,16 @@ class Settings(BaseSettings):
 
     RAZORPAY_WEBHOOK_SECRET: SecretStr
 
+
+        # Product search - Elasticsearch
+    ELASTICSEARCH_URL: str = "http://localhost:9200"
+    ELASTICSEARCH_USERNAME: str | None = None
+    ELASTICSEARCH_PASSWORD: SecretStr | None = None
+    ELASTICSEARCH_INDEX_NAME: str = "products"
+
+    # Product embeddings
+    PRODUCT_EMBEDDING_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
