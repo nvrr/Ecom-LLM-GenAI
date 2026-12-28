@@ -446,7 +446,4 @@ can fit into a maintainable e-commerce backend:
 -   Clear boundaries between probabilistic AI components and
     deterministic business logic.
 
-## License
 
-Add a license before making the repository public. Until then, no reuse
-or redistribution permissions are implied.
